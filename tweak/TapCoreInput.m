@@ -85,6 +85,15 @@ static BOOL readLine(int fd, char *buf, size_t maxLen) {
     return YES;
 }
 
+static void sendBusy(uint64_t seq) {
+    int fd = connectTapCoreIPC(150);
+    if (fd < 0) return;
+    char msg[64];
+    int n = snprintf(msg, sizeof(msg), "BUSY %llu\n", (unsigned long long)seq);
+    if (n > 0) send(fd, msg, (size_t)n, 0);
+    close(fd);
+}
+
 static void sendAck(uint64_t seq, const char *status) {
     int fd = connectTapCoreIPC(150);
     if (fd < 0) return;
@@ -92,6 +101,27 @@ static void sendAck(uint64_t seq, const char *status) {
     int n = snprintf(msg, sizeof(msg), "ACK %llu %s\n", (unsigned long long)seq, status ?: "OK");
     if (n > 0) send(fd, msg, (size_t)n, 0);
     close(fd);
+}
+
+static dispatch_queue_t tapcoreTypingQueue(void) {
+    static dispatch_queue_t q = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        q = dispatch_queue_create("com.tapcore.typing", DISPATCH_QUEUE_SERIAL);
+    });
+    return q;
+}
+
+static NSArray<NSString *> *splitGraphemeClusters(NSString *text) {
+    NSMutableArray<NSString *> *out = [NSMutableArray arrayWithCapacity:text.length];
+    NSUInteger i = 0, n = text.length;
+    while (i < n) {
+        NSRange r = [text rangeOfComposedCharacterSequenceAtIndex:i];
+        if (r.length == 0) break;
+        [out addObject:[text substringWithRange:r]];
+        i = r.location + r.length;
+    }
+    return out;
 }
 
 static void handleBackspaceOrTextOnResponder(id responder, NSString *text) {
@@ -384,6 +414,64 @@ static void handleTapCoreCommand(void) {
                     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
                         sendAck(seq, info.UTF8String);
                     });
+                }
+            } else if ([opStr isEqualToString:@"type"]) {
+                NSArray<NSString *> *clusters = splitGraphemeClusters(text);
+                if (clusters.count == 0) {
+                    g_lastSeq = seq;
+                    NSString *bid = [NSBundle mainBundle].bundleIdentifier ?: @"?";
+                    NSString *info = [NSString stringWithFormat:@"%@/empty", bid];
+                    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
+                        sendAck(seq, info.UTF8String);
+                    });
+                    return;
+                }
+                NSString *firstHow = performInsertText(clusters[0]);
+                if (firstHow) {
+                    g_lastSeq = seq;
+                    NSString *bid = [NSBundle mainBundle].bundleIdentifier ?: @"?";
+                    NSString *info = [NSString stringWithFormat:@"%@/%@(type)", bid, firstHow];
+                    if (clusters.count == 1) {
+                        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
+                            sendAck(seq, info.UTF8String);
+                        });
+                    } else {
+                        dispatch_async(tapcoreTypingQueue(), ^{
+                            sendBusy(seq);
+                            NSUInteger total = clusters.count;
+                            NSUInteger step = (total > 80) ? 3 : 1;
+                            for (NSUInteger idx = 1; idx < total; idx += step) {
+                                useconds_t delayUs;
+                                if (total <= 30) {
+                                    delayUs = 25000 + (useconds_t)arc4random_uniform(30000); // 25..54 ms
+                                } else if (total <= 80) {
+                                    delayUs = 14000 + (useconds_t)arc4random_uniform(16000); // 14..29 ms
+                                } else {
+                                    delayUs = 10000 + (useconds_t)arc4random_uniform(10000); // 10..19 ms
+                                }
+                                usleep(delayUs);
+
+                                NSString *piece;
+                                if (step == 1 || idx + 1 >= total) {
+                                    piece = clusters[idx];
+                                } else {
+                                    NSUInteger end = MIN(total, idx + step);
+                                    NSMutableString *buf = [NSMutableString string];
+                                    for (NSUInteger j = idx; j < end; j++) [buf appendString:clusters[j]];
+                                    piece = buf;
+                                }
+
+                                __block BOOL keepGoing = NO;
+                                dispatch_sync(dispatch_get_main_queue(), ^{
+                                    UIApplication *curApp = [UIApplication sharedApplication];
+                                    if (!curApp || curApp.applicationState != UIApplicationStateActive) return;
+                                    if (performInsertText(piece) != nil) keepGoing = YES;
+                                });
+                                if (!keepGoing) break;
+                            }
+                            sendAck(seq, info.UTF8String);
+                        });
+                    }
                 }
             } else if ([opStr isEqualToString:@"setdate"]) {
                 NSString *how = performSetDate(text);

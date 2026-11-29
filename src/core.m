@@ -195,6 +195,7 @@ static IOSurfaceRef g_surface = NULL;
 static pthread_mutex_t g_ipcLock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_ipcCond = PTHREAD_COND_INITIALIZER;
 static uint64_t g_ipcSeq = 0;
+static uint64_t g_ipcBusySeq = 0;
 static uint64_t g_ipcAckSeq = 0;
 static char g_ipcOp[32] = {0};
 static char *g_ipcPayload = NULL;
@@ -369,6 +370,16 @@ static void *ipc_server_thread(void *arg) {
                 send(cfd, g_ipcPayload, g_ipcPayloadLen, 0);
             }
             pthread_mutex_unlock(&g_ipcLock);
+        } else if (strncmp(line, "BUSY ", 5) == 0) {
+            unsigned long long busySeq = 0;
+            if (sscanf(line + 5, "%llu", &busySeq) == 1) {
+                pthread_mutex_lock(&g_ipcLock);
+                if (busySeq >= g_ipcBusySeq) {
+                    g_ipcBusySeq = busySeq;
+                    pthread_cond_broadcast(&g_ipcCond);
+                }
+                pthread_mutex_unlock(&g_ipcLock);
+            }
         } else if (strncmp(line, "ACK ", 4) == 0) {
             unsigned long long ackSeq = 0;
             char info[128] = {0};
@@ -394,7 +405,8 @@ void tapcore_core_start_ipc(void) {
     pthread_detach(th);
 }
 
-static BOOL dispatchTweakCommand(const char *op, const char *utf8, size_t len, int timeoutMs) {
+static BOOL dispatchTweakCommandEx(const char *op, const char *utf8, size_t len,
+                                   int initialTimeoutMs, int finishTimeoutMs) {
     pthread_mutex_lock(&g_ipcLock);
     uint64_t seq = ++g_ipcSeq;
     strncpy(g_ipcOp, op, sizeof(g_ipcOp) - 1);
@@ -417,22 +429,42 @@ static BOOL dispatchTweakCommand(const char *op, const char *utf8, size_t len, i
 
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
-    ts.tv_sec  += timeoutMs / 1000;
-    ts.tv_nsec += (long)(timeoutMs % 1000) * 1000000L;
+    ts.tv_sec  += initialTimeoutMs / 1000;
+    ts.tv_nsec += (long)(initialTimeoutMs % 1000) * 1000000L;
     if (ts.tv_nsec >= 1000000000L) {
         ts.tv_sec += 1;
         ts.tv_nsec -= 1000000000L;
     }
 
+    BOOL extended = NO;
     BOOL acked = NO;
     pthread_mutex_lock(&g_ipcLock);
     while (g_ipcAckSeq < seq) {
+        if (!extended && g_ipcBusySeq >= seq && finishTimeoutMs > initialTimeoutMs) {
+            extended = YES;
+            clock_gettime(CLOCK_REALTIME, &ts);
+            ts.tv_sec  += finishTimeoutMs / 1000;
+            ts.tv_nsec += (long)(finishTimeoutMs % 1000) * 1000000L;
+            if (ts.tv_nsec >= 1000000000L) {
+                ts.tv_sec += 1;
+                ts.tv_nsec -= 1000000000L;
+            }
+        }
         int r = pthread_cond_timedwait(&g_ipcCond, &g_ipcLock, &ts);
-        if (r == ETIMEDOUT) break;
+        if (r == ETIMEDOUT) {
+            if (!extended && g_ipcBusySeq >= seq && finishTimeoutMs > initialTimeoutMs) {
+                continue;
+            }
+            break;
+        }
     }
     acked = (g_ipcAckSeq >= seq);
     pthread_mutex_unlock(&g_ipcLock);
     return acked;
+}
+
+static BOOL dispatchTweakCommand(const char *op, const char *utf8, size_t len, int timeoutMs) {
+    return dispatchTweakCommandEx(op, utf8, len, timeoutMs, timeoutMs);
 }
 
 // ---------------- HID Touch & Keyboard ----------------
@@ -585,7 +617,7 @@ static void typeASCII(const char *str, size_t len) {
         sendHIDKey(0x07, usage, true);
         usleep(22000);
         sendHIDKey(0x07, usage, false);
-        usleep(28000);
+        usleep(24000 + (useconds_t)arc4random_uniform(14000));
 
         prevUsage = usage;
     }
@@ -732,21 +764,41 @@ static BOOL hasASCIIControlKey(const char *str, size_t len) {
     return NO;
 }
 
+static BOOL dispatchTweakTextRun(const char *s, size_t len, BOOL instant) {
+    if (instant) {
+        return dispatchTweakCommand("input", s, len, 280);
+    }
+    int finishMs = (int)(len * 70 + 2500);
+    if (finishMs > 30000) finishMs = 30000;
+    return dispatchTweakCommandEx("type", s, len, 280, finishMs);
+}
+
 // Types text into the focused field.
-// Printable text (both ASCII and Unicode) is delivered atomically through TapCoreInput.dylib
-// first so fast/repeated characters (e.g. "Nrksa1202$$") are never dropped by iOS HID queues.
-// Pure ASCII falls back to paced HID keyboard events when no tweak-injected app answers
-// (e.g. Spotlight, SpringBoard, or an app launched before TapCore was installed), and ASCII
-// control keys (\n, \r, \t, \b) are sent via HID so Return/Tab/Backspace work on single-line fields.
-BOOL tapcore_exec_text(const char *s, size_t len, char *how, size_t howLen) {
+// mode:
+//   NULL / "type"    (default) -> brisk char-by-char typing (~25-54ms/char) via TapCoreInput.dylib
+//                                 with zero dropped chars, falling back to paced HID for ASCII.
+//   "instant"                  -> atomic 1-shot insertText: via TapCoreInput.dylib, HID fallback.
+//   "hid"                      -> paced HID keyboard events directly (ASCII only; Unicode uses tweak).
+BOOL tapcore_exec_text_mode(const char *s, size_t len, const char *mode, char *how, size_t howLen) {
     if (len == 0) {
         snprintf(how, howLen, "empty");
         return YES;
     }
 
+    BOOL forceHID = (mode && strcasecmp(mode, "hid") == 0);
+    BOOL instant  = (mode && (strcasecmp(mode, "instant") == 0 || strcasecmp(mode, "paste") == 0));
+
     if (isPureASCII(s, len)) {
+        if (forceHID) {
+            typeASCII(s, len);
+            usleep(40000);
+            snprintf(how, howLen, "hid-keyboard");
+            tapcore_log("INP", "inputText(%zu) via HID keyboard (mode=hid)", len);
+            return YES;
+        }
+
         if (!hasASCIIControlKey(s, len)) {
-            if (dispatchTweakCommand("input", s, len, 280)) {
+            if (dispatchTweakTextRun(s, len, instant)) {
                 char info[160];
                 copyAckInfo(info, sizeof(info));
                 usleep(30000);
@@ -761,8 +813,8 @@ BOOL tapcore_exec_text(const char *s, size_t len, char *how, size_t howLen) {
             return YES;
         }
 
-        // Mixed printable ASCII + control keys (\n, \r, \t, \b): deliver printable runs atomically
-        // via TapCoreInput (with HID fallback) and send control keys via HID.
+        // Mixed printable ASCII + control keys (\n, \r, \t, \b): deliver printable runs via
+        // TapCoreInput (with HID fallback) and send control keys via HID.
         BOOL usedTweak = NO;
         BOOL usedHID = NO;
         char lastInfo[160] = {0};
@@ -777,7 +829,7 @@ BOOL tapcore_exec_text(const char *s, size_t len, char *how, size_t howLen) {
                 size_t start = i;
                 while (i < len && !isASCIIControlKey(s[i])) i++;
                 size_t runLen = i - start;
-                if (dispatchTweakCommand("input", s + start, runLen, 280)) {
+                if (dispatchTweakTextRun(s + start, runLen, instant)) {
                     copyAckInfo(lastInfo, sizeof(lastInfo));
                     usedTweak = YES;
                     usleep(25000);
@@ -799,7 +851,7 @@ BOOL tapcore_exec_text(const char *s, size_t len, char *how, size_t howLen) {
         return YES;
     }
 
-    if (dispatchTweakCommand("input", s, len, 320)) {
+    if (dispatchTweakTextRun(s, len, instant)) {
         char info[160];
         copyAckInfo(info, sizeof(info));
         usleep(30000);
@@ -811,6 +863,10 @@ BOOL tapcore_exec_text(const char *s, size_t len, char *how, size_t howLen) {
     tapcore_log("INP", "inputText(%zu) failed: no foreground app answered "
                 "(home screen, or app opened before TapCore was installed)", len);
     return NO;
+}
+
+BOOL tapcore_exec_text(const char *s, size_t len, char *how, size_t howLen) {
+    return tapcore_exec_text_mode(s, len, NULL, how, howLen);
 }
 
 // Sets the general pasteboard through TapCoreInput.dylib in the foreground app
@@ -844,12 +900,13 @@ BOOL tapcore_set_date(const char *s, size_t len, char *how, size_t howLen) {
     return NO;
 }
 
-// inputText(str) -> true, how | false, reason
+// inputText(str[, mode]) -> true, how | false, reason
 static int l_inputText(lua_State *L) {
     size_t len = 0;
     const char *s = luaL_checklstring(L, 1, &len);
+    const char *mode = luaL_optstring(L, 2, NULL);
     char how[200];
-    BOOL ok = tapcore_exec_text(s, len, how, sizeof(how));
+    BOOL ok = tapcore_exec_text_mode(s, len, mode, how, sizeof(how));
     lua_pushboolean(L, ok);
     lua_pushstring(L, how);
     return 2;

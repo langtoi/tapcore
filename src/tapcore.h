@@ -49,6 +49,7 @@ void          tapcore_exec_tap(double x, double y);
 void          tapcore_exec_swipe(double x1, double y1, double x2, double y2, int steps);
 void          tapcore_exec_home(void);
 BOOL          tapcore_exec_text(const char *s, size_t len, char *how, size_t howLen);
+BOOL          tapcore_exec_text_mode(const char *s, size_t len, const char *mode, char *how, size_t howLen);
 BOOL          tapcore_copy_text(const char *s, size_t len, char *how, size_t howLen);
 BOOL          tapcore_set_date(const char *s, size_t len, char *how, size_t howLen);
 

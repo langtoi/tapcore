@@ -739,7 +739,8 @@ local function processCommand(client, data, action)
         ok = pcall(openURL, payload)
         res.message = ok and "URL opened" or "URL failed"
     elseif action == "TEXT" then
-        local called, typed, how = pcall(inputText, payload)
+        local textMode = type(data.mode) == "string" and data.mode or nil
+        local called, typed, how = pcall(inputText, payload, textMode)
         ok = called and typed ~= false
         res.message = ok and "Text input" or ("Text failed: " .. tostring(how or typed))
     elseif action == "DATE" then
