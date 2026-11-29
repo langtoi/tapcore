@@ -20,7 +20,7 @@ SHA256: 7fa1ee3ee3d303ddef1c95ea061cdfb2abe7b65d6f2d99b38843a01002d76e25
 
 Package: com.langtoi.igreg
 Name: IGReg
-Version: 1.0.13
+Version: 1.0.14
 Architecture: iphoneos-arm64
 Priority: optional
 Section: Utilities
@@ -28,15 +28,15 @@ Maintainer: Langtoi
 Author: Langtoi
 Homepage: https://github.com/langtoi/tapcore
 Depends: firmware (>= 15.0), com.tapcore (>= 1.2.0)
-Installed-Size: 548
+Installed-Size: 552
 Description: Standalone Instagram auto-registration app powered by TapCore.
  Run Tao_IG.xml account creation autonomously on iPhone with PC turned off,
  configure proxies from Web UI (:8080/app/igreg), and reload XML updates anytime.
-Filename: debs/com.langtoi.igreg_1.0.13_iphoneos-arm64.deb
-Size: 113546
-MD5sum: 49e11e2355ffdbca437f933cbad834fa
-SHA1: b57b5509ee8a2947a8185a4dc030ab421d482b0d
-SHA256: 89d2eec134eab1066c40a3948628a103b07b776d3465e28d4267484ff2e6cf0a
+Filename: debs/com.langtoi.igreg_1.0.14_iphoneos-arm64.deb
+Size: 114380
+MD5sum: 3fec18c39dd82288968450bb855439dd
+SHA1: ed7eb9746e277607b77ff1de23180db651b7c069
+SHA256: 8bb1059b62a0a5b6bb7083e2709986139428ee8c843707ba194f30a0c9f2d52e
 
 Package: com.langtoi.iostoolkit
 Name: Langtoi iOS Toolkit
@@ -61,7 +61,7 @@ SHA256: 2530bcb6dbf208dd89fa6d4e6b8bb7a937dd8beb9fd313aba6c1c576c979a97b
 
 Package: com.tapcore
 Name: TapCore
-Version: 1.2.10
+Version: 1.2.11
 Architecture: iphoneos-arm64
 Description: Lightweight Lua automation runtime for rootless iOS 15-16: HID touch/keys, screen color, fast Vision OCR, findImage, touch recorder, web studio and app.
 Maintainer: langtoi
@@ -71,10 +71,10 @@ Depends: firmware (>= 15.0)
 Homepage: https://github.com/langtoi/tapcore
 Icon: https://langtoi.github.io/tapcore/icon-512.png
 Depiction: https://langtoi.github.io/tapcore/
-Installed-Size: 776
-Filename: debs/com.tapcore_1.2.10_iphoneos-arm64.deb
-Size: 280848
-MD5sum: 4a973956417130956adf6de1e5aa8c0e
-SHA1: 3cd29e38f2f5b68eb4fae31f04e9a818f8029d57
-SHA256: e3732661d7d43b7572809bd36c84189d6319714a5fe57d943112ff912f170b75
+Installed-Size: 872
+Filename: debs/com.tapcore_1.2.11_iphoneos-arm64.deb
+Size: 291532
+MD5sum: 5039f1400d1cda723ac25642ef0a0535
+SHA1: 56fa4ad9018eb03bfd24bae5d333d16e52c6f9af
+SHA256: f94697baa5860fb9be628ab532c3e25794ace852f8917d875e2a00864fd8e5ee
 

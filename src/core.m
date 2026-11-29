@@ -561,14 +561,39 @@ static BOOL asciiToHID(char c, uint32_t *outUsage, BOOL *outShift) {
 }
 
 static void typeASCII(const char *str, size_t len) {
+    pthread_mutex_lock(&g_hidLock);
+    refreshHIDLocked(NO);
+    pthread_mutex_unlock(&g_hidLock);
+
+    BOOL shiftHeld = NO;
+    uint32_t prevUsage = 0;
+
     for (size_t i = 0; i < len; i++) {
-        uint32_t usage = 0; BOOL shift = NO;
-        if (!asciiToHID(str[i], &usage, &shift)) continue;
-        if (shift) { sendHIDKey(0x07, 0xE1, true); usleep(6000); }
-        sendHIDKey(0x07, usage, true);  usleep(10000);
-        sendHIDKey(0x07, usage, false); usleep(6000);
-        if (shift) { sendHIDKey(0x07, 0xE1, false); usleep(6000); }
-        usleep(8000);
+        uint32_t usage = 0;
+        BOOL needShift = NO;
+        if (!asciiToHID(str[i], &usage, &needShift)) continue;
+
+        if (needShift != shiftHeld) {
+            sendHIDKey(0x07, 0xE1, needShift ? true : false);
+            shiftHeld = needShift;
+            usleep(20000);
+        } else if (prevUsage == usage) {
+            // Extra debounce gap for consecutive identical HID usages (e.g. "$$", "22", "aa")
+            usleep(25000);
+        }
+
+        sendHIDKey(0x07, usage, true);
+        usleep(22000);
+        sendHIDKey(0x07, usage, false);
+        usleep(28000);
+
+        prevUsage = usage;
+    }
+
+    if (shiftHeld) {
+        usleep(10000);
+        sendHIDKey(0x07, 0xE1, false);
+        usleep(20000);
     }
 }
 
@@ -696,20 +721,88 @@ static void copyAckInfo(char *buf, size_t n) {
     pthread_mutex_unlock(&g_ipcLock);
 }
 
-// Types text into the focused field. Pure ASCII goes through the HID keyboard (works in every
-// app, including password fields and web views). Other text is inserted by TapCoreInput.dylib
-// inside the foreground app. Writes how the text was delivered into `how`; NO = nothing typed.
+static BOOL isASCIIControlKey(char c) {
+    return c == '\n' || c == '\r' || c == '\t' || c == '\b';
+}
+
+static BOOL hasASCIIControlKey(const char *str, size_t len) {
+    for (size_t i = 0; i < len; i++) {
+        if (isASCIIControlKey(str[i])) return YES;
+    }
+    return NO;
+}
+
+// Types text into the focused field.
+// Printable text (both ASCII and Unicode) is delivered atomically through TapCoreInput.dylib
+// first so fast/repeated characters (e.g. "Nrksa1202$$") are never dropped by iOS HID queues.
+// Pure ASCII falls back to paced HID keyboard events when no tweak-injected app answers
+// (e.g. Spotlight, SpringBoard, or an app launched before TapCore was installed), and ASCII
+// control keys (\n, \r, \t, \b) are sent via HID so Return/Tab/Backspace work on single-line fields.
 BOOL tapcore_exec_text(const char *s, size_t len, char *how, size_t howLen) {
-    if (isPureASCII(s, len)) {
-        typeASCII(s, len);
-        usleep(30000);
-        snprintf(how, howLen, "hid-keyboard");
-        tapcore_log("INP", "inputText(%zu) via HID keyboard", len);
+    if (len == 0) {
+        snprintf(how, howLen, "empty");
         return YES;
     }
+
+    if (isPureASCII(s, len)) {
+        if (!hasASCIIControlKey(s, len)) {
+            if (dispatchTweakCommand("input", s, len, 280)) {
+                char info[160];
+                copyAckInfo(info, sizeof(info));
+                usleep(30000);
+                snprintf(how, howLen, "%s", info);
+                tapcore_log("INP", "inputText(%zu) via %s", len, info);
+                return YES;
+            }
+            typeASCII(s, len);
+            usleep(40000);
+            snprintf(how, howLen, "hid-keyboard");
+            tapcore_log("INP", "inputText(%zu) via HID keyboard (fallback)", len);
+            return YES;
+        }
+
+        // Mixed printable ASCII + control keys (\n, \r, \t, \b): deliver printable runs atomically
+        // via TapCoreInput (with HID fallback) and send control keys via HID.
+        BOOL usedTweak = NO;
+        BOOL usedHID = NO;
+        char lastInfo[160] = {0};
+        size_t i = 0;
+        while (i < len) {
+            if (isASCIIControlKey(s[i])) {
+                size_t start = i;
+                while (i < len && isASCIIControlKey(s[i])) i++;
+                typeASCII(s + start, i - start);
+                usedHID = YES;
+            } else {
+                size_t start = i;
+                while (i < len && !isASCIIControlKey(s[i])) i++;
+                size_t runLen = i - start;
+                if (dispatchTweakCommand("input", s + start, runLen, 280)) {
+                    copyAckInfo(lastInfo, sizeof(lastInfo));
+                    usedTweak = YES;
+                    usleep(25000);
+                } else {
+                    typeASCII(s + start, runLen);
+                    usedHID = YES;
+                }
+            }
+        }
+        usleep(40000);
+        if (usedTweak && usedHID) {
+            snprintf(how, howLen, "%s+hid", lastInfo[0] ? lastInfo : "tweak");
+        } else if (usedTweak) {
+            snprintf(how, howLen, "%s", lastInfo[0] ? lastInfo : "tweak");
+        } else {
+            snprintf(how, howLen, "hid-keyboard");
+        }
+        tapcore_log("INP", "inputText(%zu) via %s", len, how);
+        return YES;
+    }
+
     if (dispatchTweakCommand("input", s, len, 320)) {
         char info[160];
         copyAckInfo(info, sizeof(info));
+        usleep(30000);
         snprintf(how, howLen, "%s", info);
         tapcore_log("INP", "inputText(%zu) via %s", len, info);
         return YES;

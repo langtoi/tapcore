@@ -108,9 +108,17 @@ static NSString *performInsertText(NSString *text) {
     // 1. Best & most reliable on iOS 15-16 (works on UITextField, UITextView, Password secureTextEntry, IG, X):
     //    Deliver directly to active firstResponder implementing UIKeyInput!
     id fr = findCurrentFirstResponder();
+    if (fr && [fr isKindOfClass:[UITextView class]] && ![(UITextView *)fr isEditable]) {
+        fr = nil;
+    }
     if (fr && ([fr conformsToProtocol:@protocol(UIKeyInput)] || [fr respondsToSelector:@selector(insertText:)])) {
-        handleBackspaceOrTextOnResponder(fr, text);
-        return [NSString stringWithFormat:@"FR:%@", NSStringFromClass([fr class])];
+        @try {
+            handleBackspaceOrTextOnResponder(fr, text);
+            return [NSString stringWithFormat:@"FR:%@", NSStringFromClass([fr class])];
+        } @catch (NSException *ex) {
+            (void)ex;
+            return nil;
+        }
     }
 
     // 2. Fallback: UIKeyboardImpl -> delegate / inputDelegate -> addInputString / insertText
