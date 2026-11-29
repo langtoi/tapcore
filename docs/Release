@@ -1,19 +1,19 @@
 Origin: TapCore
 Label: TapCore
 Suite: stable
-Version: 1.2.11
+Version: 1.2.12
 Codename: ios
 Architectures: iphoneos-arm64
 Components: main
 Description: TapCore - lightweight Lua automation for rootless iOS
-Date: Sun, 29 Nov 2026 06:24:11 UTC
+Date: Sun, 29 Nov 2026 06:25:38 UTC
 MD5Sum:
- a440d8fe083f6ea9b365c3c25316e363 3465 Packages
- 7ff3f5f81bf3aade68855371ad30774c 1456 Packages.gz
- 0224247bd23aa7035fc136bc77628cf7 1580 Packages.bz2
- e29fc614ab68e3572e72cb562ca5a8fc 1520 Packages.xz
+ d3a423041ee7ecc6ea9f69b06f235444 3465 Packages
+ 281418af1f21a47c645f015e109f4134 1455 Packages.gz
+ a8017ff55b5e152388cd75e8a3e27ca9 1586 Packages.bz2
+ a359cbd87b9ecb245284e982f319fc56 1528 Packages.xz
 SHA256:
- 5c3b006cff443051500de8ab21fb33e5eac9924f9686576cd904fe13c6457258 3465 Packages
- 92033bb38bf353f610c9ba252b002d064ca19bdc8ca6ce50cf3a31817c376f39 1456 Packages.gz
- d6389bbb39f4ce7d33fbe4134ecf2b118e2a0608c2a115de6da8b892005af3cb 1580 Packages.bz2
- 2f41aaf879b8766daac61c49ae82a56a6d28cd708bb9d94291bb22807be61227 1520 Packages.xz
+ 15ed4bc2e4c19363a1a04ba3ffc5fa33cf48a6cd09fe0f1c3a174af80e005be6 3465 Packages
+ 076fbe751dd22dbbf3e75dbb7e696d187e295d633ef476cb60cafa18599b4038 1455 Packages.gz
+ 631e99833f16b18b218f856a774789a306c46bd80eed0ea20b9de22cc672da82 1586 Packages.bz2
+ d701a9fa235f1b7a3025bb25124f4ab97e91e1b18b6e6b441a91a7751f43dba5 1528 Packages.xz
