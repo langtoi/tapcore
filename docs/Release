@@ -6,14 +6,14 @@ Codename: ios
 Architectures: iphoneos-arm64
 Components: main
 Description: TapCore - lightweight Lua automation for rootless iOS
-Date: Wed, 02 Dec 2026 04:55:20 UTC
+Date: Wed, 02 Dec 2026 05:36:39 UTC
 MD5Sum:
- d5dff57fe2a47158c636c31067ca2e93 3465 Packages
- 917e2c17b0049728976220b845ca0380 1457 Packages.gz
- 7fcb01aadd2e659142600a1a20c5a35f 1580 Packages.bz2
- b5f276d668c8574b741c2cc275e9bc66 1520 Packages.xz
+ ae8ffd5b2c155b776fc35d2cd0a3cd4c 3465 Packages
+ fa4fca9689a4b5aa6e6e094593249d02 1459 Packages.gz
+ 333725ff40e6c5d550a592d07063bfb2 1578 Packages.bz2
+ b405ff5c0cc9a941e4b8a68e36fd355b 1520 Packages.xz
 SHA256:
- fb5fdba3ff6a2301c67ea039d588ad2cc691a99e7dd89274627d3d3aeef9a78e 3465 Packages
- b91befe24d0ecda7f7b198feaa1c685890c3570f168bfc9263424595813b7a20 1457 Packages.gz
- 555b7ef77b8f63ac59bd2d8a534d700786280b53ea4a5e703a933f40540f8cee 1580 Packages.bz2
- 62ab42047006f23896dde2f5035afa0ee67663b12f03ead7dbe1ce2401e5463d 1520 Packages.xz
+ a25b50f40fb3f14672c8f263e6d345dcf89e192495982358f7b5b58b6c3d6ebf 3465 Packages
+ 8a36de24fe003d48f05019df91f8f2f7f088a68f9e189bef95724965798b1845 1459 Packages.gz
+ 2ec545b1f4b0e2553612b60d26aceccb781110a66414a2fd33fe1ced1bdcb0fa 1578 Packages.bz2
+ e81c58353d8da87343da28dfc5afa518b39e97e62f3f82fdd53d965d28f5de7a 1520 Packages.xz

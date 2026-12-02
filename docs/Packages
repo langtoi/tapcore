@@ -1,6 +1,6 @@
 Package: com.langtoi.ghostrestore
 Name: GhostRestore
-Version: 1.0.6
+Version: 1.0.7
 Architecture: iphoneos-arm64
 Priority: optional
 Section: Utilities
@@ -12,11 +12,11 @@ Installed-Size: 264
 Description: One-tap Instagram & Threads Crane + Ghost backup/restore app (iPhone 8+, iOS 16+).
  Backup & restore paired IG + Threads containers (.ghostpair, .ghostacct, .cranect)
  with full keychain, IDFV, Ghost device profile and Guard snapshot sync.
-Filename: debs/com.langtoi.ghostrestore_1.0.6_iphoneos-arm64.deb
-Size: 81084
-MD5sum: b5eb58a4ee6620d9444c895e2c056b5e
-SHA1: dc29d2e3d8d45c95984fae6d9fd4e61c1d751912
-SHA256: c31479e27b40271203e8e8bd84bc6d96aee2c81b6a33c8e996dbf9a14d375810
+Filename: debs/com.langtoi.ghostrestore_1.0.7_iphoneos-arm64.deb
+Size: 81644
+MD5sum: cc54cd976d20f97956d5d64c677b3126
+SHA1: 0d767ed45c5a8fc172f8ace5846c0bfed4f1b3af
+SHA256: 1dc7de2b325d5d4322bd9d8dcb55f0ba34ed84304dac69498e859dc75d58a4e3
 
 Package: com.langtoi.igreg
 Name: IGReg
@@ -40,7 +40,7 @@ SHA256: 8bb1059b62a0a5b6bb7083e2709986139428ee8c843707ba194f30a0c9f2d52e
 
 Package: com.langtoi.iostoolkit
 Name: Langtoi iOS Toolkit
-Version: 1.5.25
+Version: 1.5.26
 Architecture: iphoneos-arm64
 Priority: optional
 Section: Utilities
@@ -53,11 +53,11 @@ Conflicts: com.langtoi.igghostguard, com.langtoi.threadsghostguard, com.langtoi.
 Depends: firmware (>= 15.0), com.opa334.crane (>= 1.3.17), ellekit | mobilesubstrate, python3, sudo, curl, uikittools, shell-cmds, system-cmds, zip, unzip, ldid
 Description: Rootless toolkit for Crane, Ghost and X container switching.
  Includes x-container, crane-restore, ghost guards and session sync tools.
-Filename: debs/com.langtoi.iostoolkit_1.5.25_iphoneos-arm64.deb
-Size: 268688
-MD5sum: 23da1d57b6cd6a7d111c0d1c34a48867
-SHA1: 106cbfe69e137d47d0064152eb5aaa9912b3b408
-SHA256: 2530bcb6dbf208dd89fa6d4e6b8bb7a937dd8beb9fd313aba6c1c576c979a97b
+Filename: debs/com.langtoi.iostoolkit_1.5.26_iphoneos-arm64.deb
+Size: 397026
+MD5sum: b92cb751765c2676b8623fd945e02bab
+SHA1: 863050dafa7f674ab6937ee407751580fd5c7466
+SHA256: 0339f02e1ef453aa8c589be7361761c0f3ab2a7e170774e12495303fe5a52e82
 
 Package: com.tapcore
 Name: TapCore
