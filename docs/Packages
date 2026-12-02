@@ -1,6 +1,6 @@
 Package: com.langtoi.ghostrestore
 Name: GhostRestore
-Version: 1.0.5
+Version: 1.0.6
 Architecture: iphoneos-arm64
 Priority: optional
 Section: Utilities
@@ -8,15 +8,15 @@ Maintainer: Langtoi
 Author: Langtoi
 Homepage: https://github.com/langtoi/tapcore
 Depends: firmware (>= 16.0), com.langtoi.iostoolkit (>= 1.5.22)
-Installed-Size: 244
+Installed-Size: 264
 Description: One-tap Instagram & Threads Crane + Ghost backup/restore app (iPhone 8+, iOS 16+).
  Backup & restore paired IG + Threads containers (.ghostpair, .ghostacct, .cranect)
  with full keychain, IDFV, Ghost device profile and Guard snapshot sync.
-Filename: debs/com.langtoi.ghostrestore_1.0.5_iphoneos-arm64.deb
-Size: 78556
-MD5sum: 0b3c13b4461305ef13fa4b593f01c132
-SHA1: 7fccd8aeeab06fb45b3cbce1408c3d7ed910f555
-SHA256: 7fa1ee3ee3d303ddef1c95ea061cdfb2abe7b65d6f2d99b38843a01002d76e25
+Filename: debs/com.langtoi.ghostrestore_1.0.6_iphoneos-arm64.deb
+Size: 81084
+MD5sum: b5eb58a4ee6620d9444c895e2c056b5e
+SHA1: dc29d2e3d8d45c95984fae6d9fd4e61c1d751912
+SHA256: c31479e27b40271203e8e8bd84bc6d96aee2c81b6a33c8e996dbf9a14d375810
 
 Package: com.langtoi.igreg
 Name: IGReg
