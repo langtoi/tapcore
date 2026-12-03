@@ -1,6 +1,6 @@
 Package: com.langtoi.ghostrestore
 Name: GhostRestore
-Version: 1.0.8
+Version: 1.0.10
 Architecture: iphoneos-arm64
 Priority: optional
 Section: Utilities
@@ -8,15 +8,15 @@ Maintainer: Langtoi
 Author: Langtoi
 Homepage: https://github.com/langtoi/tapcore
 Depends: firmware (>= 16.0), com.langtoi.iostoolkit (>= 1.5.22)
-Installed-Size: 268
+Installed-Size: 288
 Description: One-tap Instagram & Threads Crane + Ghost backup/restore app (iPhone 8+, iOS 16+).
  Backup & restore paired IG + Threads containers (.ghostpair, .ghostacct, .cranect)
  with full keychain, IDFV, Ghost device profile and Guard snapshot sync.
-Filename: debs/com.langtoi.ghostrestore_1.0.8_iphoneos-arm64.deb
-Size: 89224
-MD5sum: b517eccf926897113428273aa3780674
-SHA1: bd9f146d609939359a4830972d0a516e593d0307
-SHA256: 8891ce43203ce3ccdda8884c64e7e347d639357762755740ca2ec6bb2d28da4d
+Filename: debs/com.langtoi.ghostrestore_1.0.10_iphoneos-arm64.deb
+Size: 94284
+MD5sum: 7e67da7202f4cffff0107f176791356a
+SHA1: 1aa3c076a0e5376afa69736b9cd64f953b2fa3be
+SHA256: e853ca55a7de9a5d8e28fcee22327381b09069487af254706342d2a6d4f0e8a1
 
 Package: com.langtoi.igreg
 Name: IGReg
@@ -40,7 +40,7 @@ SHA256: 8bb1059b62a0a5b6bb7083e2709986139428ee8c843707ba194f30a0c9f2d52e
 
 Package: com.langtoi.iostoolkit
 Name: Langtoi iOS Toolkit
-Version: 1.5.28
+Version: 1.6.0
 Architecture: iphoneos-arm64
 Priority: optional
 Section: Utilities
@@ -51,13 +51,14 @@ Replaces: com.langtoi.igghostguard, com.langtoi.threadsghostguard, com.langtoi.r
 Provides: com.langtoi.igghostguard, com.langtoi.threadsghostguard, com.langtoi.redditghostguard, com.langtoi.threadscookie
 Conflicts: com.langtoi.igghostguard, com.langtoi.threadsghostguard, com.langtoi.redditghostguard, com.langtoi.autotouchalertfilter, com.langtoi.threadscookie
 Depends: firmware (>= 15.0), com.opa334.crane (>= 1.3.17), ellekit | mobilesubstrate, python3, sudo, curl, uikittools, shell-cmds, system-cmds, zip, unzip, ldid
+Installed-Size: 3612
 Description: Rootless toolkit for Crane, Ghost and X container switching.
  Includes x-container, crane-restore, ghost guards and session sync tools.
-Filename: debs/com.langtoi.iostoolkit_1.5.28_iphoneos-arm64.deb
-Size: 400258
-MD5sum: b95b1a5bb0458fd1b16236ea67eec887
-SHA1: a544f9d26f4c6cee411d417f8d3dd9da2fca2807
-SHA256: ff404594ca58b09b1cf1667f97f158c95625d51c030bc51bf7cf18bd67fbf87e
+Filename: debs/com.langtoi.iostoolkit_1.6.0_iphoneos-arm64.deb
+Size: 998962
+MD5sum: 458d851ad33ee9d7fb0f48ccef0fee12
+SHA1: 72c8dbc92972f7a6395b092bfe25dfc1ea6af2b2
+SHA256: a73c617bf7c3b1e93928a06e1c0a36ab1c77b5d6d593ead427c4c962b23a0509
 
 Package: com.tapcore
 Name: TapCore
