@@ -21,6 +21,24 @@ local function trim(s)
     return (s or ""):match("^%s*(.-)%s*$")
 end
 
+local _origClearSystemAlbum = clearSystemAlbum
+local function sbClearSystemAlbum()
+    if httpRequest then
+        local ok, resp = pcall(httpRequest, {url = "http://127.0.0.1:3009/clear", timeout = 15})
+        if ok and type(resp) == "table" and resp.ok then
+            local body = tostring(resp.body or "")
+            if body:sub(1, 2) == "OK" then
+                return true
+            end
+            error("TapCorePhotoFix: " .. body, 0)
+        end
+    end
+    if _origClearSystemAlbum then
+        return _origClearSystemAlbum()
+    end
+end
+clearSystemAlbum = sbClearSystemAlbum
+
 ----------------------------------------------------------------
 -- SCREEN TOUCH
 -- TapCore dispatches touch events immediately; the short settle after touchUp only gives
@@ -749,6 +767,7 @@ local function processCommand(client, data, action)
         res.message = ok and tostring(how or "Date set") or ("Date failed: " .. tostring(how or setOk))
     else -- RUNLUA
         local runEnv = setmetatable({
+            clearSystemAlbum = sbClearSystemAlbum,
             touchDown = function(id, x, y) return touchDown(id, scaleX(x), scaleY(y)) end,
             touchMove = function(id, x, y) return touchMove(id, scaleX(x), scaleY(y)) end,
             touchUp   = function(id, x, y) return touchUp(id, scaleX(x), scaleY(y)) end,

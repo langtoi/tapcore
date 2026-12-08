@@ -93,7 +93,7 @@ echo "[2/5] Building tapcore daemon..."
   -o "$BUILD/tapcore"
 ldid -S"$DIR/entitlements.plist" "$BUILD/tapcore"
 
-echo "[3/5] Building TapCoreInput.dylib..."
+echo "[3/5] Building TapCoreInput.dylib & TapCorePhotoFix.dylib..."
 "$CLANG" "${COMMON_FLAGS[@]}" \
   -dynamiclib \
   -Wl,-dead_strip \
@@ -106,6 +106,18 @@ echo "[3/5] Building TapCoreInput.dylib..."
   "$DIR/tweak/TapCoreInput.m" \
   -o "$BUILD/TapCoreInput.dylib"
 ldid -S "$BUILD/TapCoreInput.dylib"
+
+"$CLANG" "${COMMON_FLAGS[@]}" \
+  -dynamiclib \
+  -Wl,-dead_strip \
+  ${PLATFORM_FLAGS[@]+"${PLATFORM_FLAGS[@]}"} \
+  -Wl,-install_name,/var/jb/Library/MobileSubstrate/DynamicLibraries/TapCorePhotoFix.dylib \
+  -fobjc-arc \
+  -framework Foundation \
+  -framework Photos \
+  "$DIR/tweak/TapCorePhotoFix.m" \
+  -o "$BUILD/TapCorePhotoFix.dylib"
+ldid -S "$BUILD/TapCorePhotoFix.dylib"
 
 echo "[4/5] Building TapCore.app..."
 "$CLANG" "${COMMON_FLAGS[@]}" \
@@ -135,6 +147,8 @@ install -m 0755 "$BUILD/tapcore"                         "$JB/usr/bin/tapcore"
 install -m 0644 "$DIR/packaging/com.tapcore.daemon.plist" "$JB/Library/LaunchDaemons/com.tapcore.daemon.plist"
 install -m 0755 "$BUILD/TapCoreInput.dylib"              "$JB/Library/MobileSubstrate/DynamicLibraries/TapCoreInput.dylib"
 install -m 0644 "$DIR/tweak/TapCoreInput.plist"          "$JB/Library/MobileSubstrate/DynamicLibraries/TapCoreInput.plist"
+install -m 0755 "$BUILD/TapCorePhotoFix.dylib"           "$JB/Library/MobileSubstrate/DynamicLibraries/TapCorePhotoFix.dylib"
+install -m 0644 "$DIR/tweak/TapCorePhotoFix.plist"       "$JB/Library/MobileSubstrate/DynamicLibraries/TapCorePhotoFix.plist"
 install -m 0755 "$APP/TapCore"                           "$JB/Applications/TapCore.app/TapCore"
 install -m 0644 "$APP/Info.plist" "$APP/AppIcon60x60@2x.png" "$APP/AppIcon60x60@3x.png" "$JB/Applications/TapCore.app/"
 install -m 0644 "$DIR/web/index.html"                    "$JB/usr/share/tapcore/web/index.html"
@@ -153,5 +167,5 @@ DEB="$BUILD/com.tapcore_${VERSION}_iphoneos-arm64.deb"
 rm -f "$BUILD"/com.tapcore_*_iphoneos-arm64.deb
 dpkg-deb --root-owner-group -Zgzip -b "$STAGE" "$DEB" >/dev/null
 
-ls -lh "$BUILD/tapcore" "$BUILD/TapCoreInput.dylib" "$APP/TapCore" "$DEB"
+ls -lh "$BUILD/tapcore" "$BUILD/TapCoreInput.dylib" "$BUILD/TapCorePhotoFix.dylib" "$APP/TapCore" "$DEB"
 echo "Next: bash tools/make_repo.sh   (copies the .deb into docs/ and rebuilds the Sileo index)"
