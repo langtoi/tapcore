@@ -40,7 +40,7 @@ SHA256: 8bb1059b62a0a5b6bb7083e2709986139428ee8c843707ba194f30a0c9f2d52e
 
 Package: com.langtoi.iostoolkit
 Name: Langtoi iOS Toolkit
-Version: 1.6.1
+Version: 1.6.2
 Architecture: iphoneos-arm64
 Priority: optional
 Section: Utilities
@@ -54,11 +54,11 @@ Depends: firmware (>= 15.0), com.opa334.crane (>= 1.3.17), ellekit | mobilesubst
 Installed-Size: 3616
 Description: Rootless toolkit for Crane, Ghost and X container switching.
  Includes x-container, crane-restore, ghost guards and session sync tools.
-Filename: debs/com.langtoi.iostoolkit_1.6.1_iphoneos-arm64.deb
-Size: 1000608
-MD5sum: 5503ac96e84f80965724bf8edcc45f9e
-SHA1: cc0480b55f3f9fb75c4522b757ccbaf9d3926fa6
-SHA256: 635e5350777a5a22e566b8f76a9315b3650105ac4c0a40744e2442a74fe347de
+Filename: debs/com.langtoi.iostoolkit_1.6.2_iphoneos-arm64.deb
+Size: 401904
+MD5sum: 9c9798b6ad16f13fdc7365bf687919f6
+SHA1: dea2e7cdedf8a3e0616e8ff2060e4bef099a16ee
+SHA256: 96d8a2217fff0b2fd2793147a48a6309b548a3b0fdc5c6b78af1a5c8076dd0b6
 
 Package: com.tapcore
 Name: TapCore
