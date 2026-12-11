@@ -40,7 +40,7 @@ SHA256: 8bb1059b62a0a5b6bb7083e2709986139428ee8c843707ba194f30a0c9f2d52e
 
 Package: com.langtoi.iostoolkit
 Name: Langtoi iOS Toolkit
-Version: 1.6.3
+Version: 1.6.4
 Architecture: iphoneos-arm64
 Priority: optional
 Section: Utilities
@@ -51,14 +51,14 @@ Replaces: com.langtoi.igghostguard, com.langtoi.threadsghostguard, com.langtoi.r
 Provides: com.langtoi.igghostguard, com.langtoi.threadsghostguard, com.langtoi.redditghostguard, com.langtoi.threadscookie
 Conflicts: com.langtoi.igghostguard, com.langtoi.threadsghostguard, com.langtoi.redditghostguard, com.langtoi.autotouchalertfilter, com.langtoi.threadscookie
 Depends: firmware (>= 15.0), com.opa334.crane (>= 1.3.17), ellekit | mobilesubstrate, python3, sudo, curl, uikittools, shell-cmds, system-cmds, zip, unzip, ldid
-Installed-Size: 3616
+Installed-Size: 2162
 Description: Rootless toolkit for Crane, Ghost and X container switching.
  Includes x-container, crane-restore, ghost guards and session sync tools.
-Filename: debs/com.langtoi.iostoolkit_1.6.3_iphoneos-arm64.deb
-Size: 401948
-MD5sum: 5eeaea4f67d7a8a20217107872b53650
-SHA1: a4e41ab715aa472c39d06b9c60f1f8aa257ea284
-SHA256: 468a4231afe56938a284ece8d7b53d7fc1231b05b8289d82afcc16c4c397bea3
+Filename: debs/com.langtoi.iostoolkit_1.6.4_iphoneos-arm64.deb
+Size: 401928
+MD5sum: 21b1c09e766ffc8304e7edf4d6981011
+SHA1: c51cc56ec065ee31b607d4f1b254f9dd9573bb6a
+SHA256: d39bd2603b427c57d6f1b7db10c81f57c3cc64483dc75364112cf8573323f9c2
 
 Package: com.tapcore
 Name: TapCore
