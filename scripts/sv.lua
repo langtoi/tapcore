@@ -24,7 +24,7 @@ end
 local _origClearSystemAlbum = clearSystemAlbum
 local function sbClearSystemAlbum()
     if httpRequest then
-        local ok, resp = pcall(httpRequest, {url = "http://127.0.0.1:3009/clear", timeout = 15})
+        local ok, resp = pcall(httpRequest, {url = "http://127.0.0.1:38429/clear", timeout = 15})
         if ok and type(resp) == "table" and resp.ok then
             local body = tostring(resp.body or "")
             if body:sub(1, 2) == "OK" then

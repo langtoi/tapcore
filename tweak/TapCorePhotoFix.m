@@ -144,7 +144,7 @@ static void StartServer(void) {
         struct sockaddr_in addr;
         memset(&addr, 0, sizeof(addr));
         addr.sin_family = AF_INET;
-        addr.sin_port = htons(3009);
+        addr.sin_port = htons(38429);
         addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 
         if (bind(sfd, (struct sockaddr *)&addr, sizeof(addr)) != 0 || listen(sfd, 16) != 0) {
