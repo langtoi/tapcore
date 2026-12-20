@@ -42,10 +42,13 @@ void     tapcore_logs_clear(void);
 
 // Direct native operations for Web/App Studio REST API
 NSData       *tapcore_capture_png(int *outW, int *outH);
+NSData       *tapcore_capture_jpeg(double scale, double quality, int *outW, int *outH);
 NSData       *tapcore_crop_png_data(NSData *pngData, int x, int y, int w, int h);
 NSDictionary *tapcore_ocr_dict(NSDictionary *opts);
 uint32_t      tapcore_read_pixel(int x, int y);
 void          tapcore_exec_tap(double x, double y);
+void          tapcore_exec_hold(double x, double y, int durationMs);
+void          tapcore_exec_touch_phase(uint32_t fingerID, double x, double y, int phase);
 void          tapcore_exec_swipe(double x1, double y1, double x2, double y2, int steps);
 void          tapcore_exec_home(void);
 BOOL          tapcore_exec_text(const char *s, size_t len, char *how, size_t howLen);

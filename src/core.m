@@ -1858,6 +1858,81 @@ NSData *tapcore_capture_png(int *outW, int *outH) {
     }
 }
 
+NSData *tapcore_capture_jpeg(double scale, double quality, int *outW, int *outH) {
+    @autoreleasepool {
+        if (scale <= 0.0 || scale > 1.0) scale = 0.35;
+        if (scale < 0.15) scale = 0.15;
+        if (quality <= 0.0 || quality > 0.95) quality = 0.38;
+        if (quality < 0.1) quality = 0.1;
+
+        pthread_mutex_lock(&g_surfaceLock);
+        IOSurfaceRef surf = captureScreenLocked();
+        if (!surf) {
+            pthread_mutex_unlock(&g_surfaceLock);
+            return nil;
+        }
+        IOSurfaceLock(surf, kIOSurfaceLockReadOnly, NULL);
+        int srcW = (int)IOSurfaceGetWidth(surf);
+        int srcH = (int)IOSurfaceGetHeight(surf);
+        size_t bpr = IOSurfaceGetBytesPerRow(surf);
+        int dstW = (int)llround((double)srcW * scale);
+        int dstH = (int)llround((double)srcH * scale);
+        if (dstW < 1) dstW = 1;
+        if (dstH < 1) dstH = 1;
+
+        size_t copySz = bpr * (size_t)srcH;
+        void *copy = malloc(copySz);
+        if (copy) memcpy(copy, IOSurfaceGetBaseAddress(surf), copySz);
+        IOSurfaceUnlock(surf, kIOSurfaceLockReadOnly, NULL);
+        pthread_mutex_unlock(&g_surfaceLock);
+
+        if (!copy) return nil;
+        if (outW) *outW = dstW;
+        if (outH) *outH = dstH;
+
+        CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+        CGDataProviderRef dp = CGDataProviderCreateWithData(NULL, copy, copySz, freeMallocData);
+        CGImageRef srcImg = CGImageCreate(
+            (size_t)srcW, (size_t)srcH, 8, 32, bpr, cs,
+            kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little,
+            dp, NULL, false, kCGRenderingIntentDefault);
+
+        CGImageRef encodeImg = NULL;
+        CGContextRef ctx = NULL;
+        if (srcImg && (dstW != srcW || dstH != srcH)) {
+            ctx = CGBitmapContextCreate(
+                NULL, (size_t)dstW, (size_t)dstH, 8, (size_t)dstW * 4, cs,
+                kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little);
+            if (ctx) {
+                CGContextSetInterpolationQuality(ctx, kCGInterpolationLow);
+                CGContextDrawImage(ctx, CGRectMake(0, 0, dstW, dstH), srcImg);
+                encodeImg = CGBitmapContextCreateImage(ctx);
+            }
+        }
+        if (!encodeImg && srcImg) {
+            encodeImg = CGImageRetain(srcImg);
+        }
+
+        NSMutableData *jpeg = [NSMutableData data];
+        CGImageDestinationRef dst = CGImageDestinationCreateWithData(
+            (__bridge CFMutableDataRef)jpeg, CFSTR("public.jpeg"), 1, NULL);
+        if (dst && encodeImg) {
+            NSDictionary *opts = @{
+                (__bridge NSString *)kCGImageDestinationLossyCompressionQuality: @(quality)
+            };
+            CGImageDestinationAddImage(dst, encodeImg, (__bridge CFDictionaryRef)opts);
+            CGImageDestinationFinalize(dst);
+        }
+        if (dst) CFRelease(dst);
+        if (encodeImg) CGImageRelease(encodeImg);
+        if (ctx) CGContextRelease(ctx);
+        if (srcImg) CGImageRelease(srcImg);
+        CGDataProviderRelease(dp);
+        CGColorSpaceRelease(cs);
+        return jpeg.length > 0 ? jpeg : nil;
+    }
+}
+
 NSData *tapcore_crop_png_data(NSData *pngData, int x, int y, int w, int h) {
     @autoreleasepool {
         if (!pngData || w <= 0 || h <= 0) return nil;
@@ -1969,6 +2044,20 @@ void tapcore_exec_tap(double x, double y) {
     usleep(25000);
     sendTouchEvent(1, x, y, 2);
     usleep(50000);
+}
+
+void tapcore_exec_hold(double x, double y, int durationMs) {
+    if (durationMs < 120) durationMs = 120;
+    if (durationMs > 5000) durationMs = 5000;
+    sendTouchEvent(1, x, y, 0);
+    usleep((useconds_t)durationMs * 1000);
+    sendTouchEvent(1, x, y, 2);
+    usleep(30000);
+}
+
+void tapcore_exec_touch_phase(uint32_t fingerID, double x, double y, int phase) {
+    if (fingerID == 0) fingerID = 1;
+    sendTouchEvent(fingerID, x, y, phase);
 }
 
 void tapcore_exec_swipe(double x1, double y1, double x2, double y2, int steps) {

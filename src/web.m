@@ -1,20 +1,25 @@
 #import <Foundation/Foundation.h>
+#import <CommonCrypto/CommonDigest.h>
 #import <arpa/inet.h>
 #import <errno.h>
 #import <ifaddrs.h>
 #import <netinet/in.h>
+#import <netinet/tcp.h>
 #import <pthread.h>
 #import <pthread/qos.h>
+#import <stdatomic.h>
 #import <stdio.h>
 #import <stdlib.h>
 #import <string.h>
 #import <sys/socket.h>
+#import <sys/time.h>
 #import <sys/wait.h>
 #import <unistd.h>
 
 #include "tapcore.h"
 
 static int g_activeWebPort = 0;
+static _Atomic int g_wsScreenClients = 0;
 
 int tapcore_web_active_port(void) {
     return g_activeWebPort;
@@ -114,6 +119,111 @@ static void sendResponse(int fd, int code, const char *reason, const char *ctype
     if (body && len > 0) sendAllBytes(fd, body, len);
 }
 
+static BOOL sendAllBytesChecked(int fd, const void *buf, size_t len) {
+    size_t sent = 0;
+    while (sent < len) {
+        ssize_t w = send(fd, (const char *)buf + sent, len - sent, 0);
+        if (w <= 0) {
+            if (w < 0 && errno == EINTR) continue;
+            return NO;
+        }
+        sent += (size_t)w;
+    }
+    return YES;
+}
+
+static BOOL sendWsFrame(int fd, uint8_t opcode, const void *data, size_t len) {
+    uint8_t hdr[10];
+    size_t hlen = 0;
+    hdr[0] = (uint8_t)(0x80 | (opcode & 0x0F));
+    if (len < 126) {
+        hdr[1] = (uint8_t)len;
+        hlen = 2;
+    } else if (len <= 0xFFFF) {
+        hdr[1] = 126;
+        hdr[2] = (uint8_t)((len >> 8) & 0xFF);
+        hdr[3] = (uint8_t)(len & 0xFF);
+        hlen = 4;
+    } else {
+        hdr[1] = 127;
+        for (int i = 0; i < 8; i++) {
+            hdr[2 + i] = (uint8_t)(((uint64_t)len >> ((7 - i) * 8)) & 0xFF);
+        }
+        hlen = 10;
+    }
+    if (!sendAllBytesChecked(fd, hdr, hlen)) return NO;
+    if (len > 0 && !sendAllBytesChecked(fd, data, len)) return NO;
+    return YES;
+}
+
+static void handleWsScreen(int cfd, NSString *wsKey, NSDictionary<NSString *, NSString *> *query) {
+    if (!wsKey.length) {
+        sendResponse(cfd, 400, "Bad Request", "text/plain", "Missing Sec-WebSocket-Key", 25);
+        return;
+    }
+    NSString *acceptSrc = [wsKey stringByAppendingString:@"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"];
+    NSData *srcData = [acceptSrc dataUsingEncoding:NSASCIIStringEncoding];
+    unsigned char digest[CC_SHA1_DIGEST_LENGTH];
+    CC_SHA1(srcData.bytes, (CC_LONG)srcData.length, digest);
+    NSString *acceptB64 = [[NSData dataWithBytes:digest length:sizeof(digest)] base64EncodedStringWithOptions:0];
+
+    NSString *resp = [NSString stringWithFormat:
+        @"HTTP/1.1 101 Switching Protocols\r\n"
+         "Upgrade: websocket\r\n"
+         "Connection: Upgrade\r\n"
+         "Sec-WebSocket-Accept: %@\r\n\r\n", acceptB64];
+    NSData *respData = [resp dataUsingEncoding:NSASCIIStringEncoding];
+    if (!sendAllBytesChecked(cfd, respData.bytes, respData.length)) return;
+
+    int one = 1;
+    setsockopt(cfd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+    struct timeval sndTv = {3, 0};
+    setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &sndTv, sizeof(sndTv));
+
+    double scale = query[@"scale"] ? query[@"scale"].doubleValue : 0.35;
+    double quality = query[@"quality"] ? query[@"quality"].doubleValue : 0.38;
+    int targetFps = query[@"fps"] ? query[@"fps"].intValue : 30;
+    if (targetFps < 5) targetFps = 5;
+    if (targetFps > 60) targetFps = 60;
+    long frameIntervalUs = 1000000L / targetFps;
+
+    atomic_fetch_add(&g_wsScreenClients, 1);
+    for (;;) {
+        @autoreleasepool {
+            struct timeval t0, t1;
+            gettimeofday(&t0, NULL);
+
+            // Poll non-blocking for close/ping frames from client
+            uint8_t rxBuf[256];
+            ssize_t r = recv(cfd, rxBuf, sizeof(rxBuf), MSG_DONTWAIT);
+            if (r == 0) break;
+            if (r < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) break;
+            if (r >= 2) {
+                uint8_t op = rxBuf[0] & 0x0F;
+                if (op == 0x8) break; // close frame
+                if (op == 0x9) {      // ping -> pong
+                    if (!sendWsFrame(cfd, 0xA, NULL, 0)) break;
+                }
+            }
+
+            NSData *jpeg = tapcore_capture_jpeg(scale, quality, NULL, NULL);
+            if (jpeg.length > 0) {
+                if (!sendWsFrame(cfd, 0x2, jpeg.bytes, jpeg.length)) break;
+            } else {
+                usleep(30000);
+                continue;
+            }
+
+            gettimeofday(&t1, NULL);
+            long elapsedUs = (t1.tv_sec - t0.tv_sec) * 1000000L + (t1.tv_usec - t0.tv_usec);
+            if (elapsedUs < frameIntervalUs) {
+                usleep((useconds_t)(frameIntervalUs - elapsedUs));
+            }
+        }
+    }
+    atomic_fetch_sub(&g_wsScreenClients, 1);
+}
+
 static void sendJSON(int fd, int code, id obj) {
     NSError *err = nil;
     NSData *d = [NSJSONSerialization dataWithJSONObject:obj options:0 error:&err];
@@ -160,6 +270,8 @@ static void handleWebClient(int cfd) {
         }
 
         size_t contentLen = 0;
+        NSString *wsKey = nil;
+        NSString *upgradeHdr = nil;
         for (NSUInteger i = 1; i < lines.count; i++) {
             NSRange colon = [lines[i] rangeOfString:@":"];
             if (colon.location == NSNotFound) continue;
@@ -167,6 +279,10 @@ static void handleWebClient(int cfd) {
             NSString *v = [[lines[i] substringFromIndex:colon.location + 1] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
             if ([k isEqualToString:@"content-length"]) {
                 contentLen = (size_t)strtoull(v.UTF8String, NULL, 10);
+            } else if ([k isEqualToString:@"sec-websocket-key"]) {
+                wsKey = v;
+            } else if ([k isEqualToString:@"upgrade"]) {
+                upgradeHdr = v.lowercaseString;
             }
         }
         if (contentLen > 25 * 1024 * 1024) {
@@ -198,6 +314,21 @@ static void handleWebClient(int cfd) {
         NSString *scriptsDir = tapcore_scripts_dir();
         NSString *shotsDir = [scriptsDir stringByAppendingPathComponent:@"Screenshots"];
         NSFileManager *fm = [NSFileManager defaultManager];
+
+        // ---- 0. Unified WebSocket JPEG screen stream (0% load when disconnected) ----
+        if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/ws/screen"] &&
+            [upgradeHdr isEqualToString:@"websocket"]) {
+            handleWsScreen(cfd, wsKey, query);
+            return;
+        }
+        if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/api/snapshot"]) {
+            double scale = query[@"scale"] ? query[@"scale"].doubleValue : 0.35;
+            double quality = query[@"quality"] ? query[@"quality"].doubleValue : 0.35;
+            NSData *jpeg = tapcore_capture_jpeg(scale, quality, NULL, NULL);
+            if (!jpeg) { sendJSON(cfd, 500, @{@"error": @"Snapshot failed"}); return; }
+            sendResponse(cfd, 200, "OK", "image/jpeg", jpeg.bytes, jpeg.length);
+            return;
+        }
 
         // ---- 1. Script control (used by BAS) ----
         if ([path isEqualToString:@"/control/start_playing"]) {
@@ -280,6 +411,9 @@ static void handleWebClient(int cfd) {
         if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/api/status"]) {
             NSMutableDictionary *st = [tapcore_runner_status() mutableCopy];
             st[@"ip"] = localWiFiIP();
+            st[@"ws_stream"] = @YES;
+            st[@"ws_screen_clients"] = @(atomic_load(&g_wsScreenClients));
+            st[@"realtime_touch"] = @YES;
             sendJSON(cfd, 200, st);
             return;
         }
@@ -483,15 +617,40 @@ static void handleWebClient(int cfd) {
         if ([method isEqualToString:@"POST"] && [path isEqualToString:@"/api/test"]) {
             NSDictionary *j = [NSJSONSerialization JSONObjectWithData:body options:0 error:nil];
             NSString *op = [j isKindOfClass:[NSDictionary class]] ? j[@"op"] : nil;
-            if ([op isEqualToString:@"tap"]) {
+            NSString *opLow = op.lowercaseString;
+            if ([opLow isEqualToString:@"tap"]) {
                 tapcore_exec_tap([j[@"x"] doubleValue], [j[@"y"] doubleValue]);
                 sendJSON(cfd, 200, @{@"success": @YES});
-            } else if ([op isEqualToString:@"swipe"]) {
+            } else if ([opLow isEqualToString:@"hold"] || [opLow isEqualToString:@"longpress"]) {
+                int dur = j[@"duration"] ? [j[@"duration"] intValue] : 550;
+                tapcore_exec_hold([j[@"x"] doubleValue], [j[@"y"] doubleValue], dur);
+                sendJSON(cfd, 200, @{@"success": @YES});
+            } else if ([opLow isEqualToString:@"touchdown"] || [opLow isEqualToString:@"down"]) {
+                uint32_t finger = j[@"finger"] ? (uint32_t)[j[@"finger"] intValue] : 1;
+                tapcore_exec_touch_phase(finger, [j[@"x"] doubleValue], [j[@"y"] doubleValue], 0);
+                sendJSON(cfd, 200, @{@"success": @YES});
+            } else if ([opLow isEqualToString:@"touchmove"] || [opLow isEqualToString:@"move"]) {
+                uint32_t finger = j[@"finger"] ? (uint32_t)[j[@"finger"] intValue] : 1;
+                tapcore_exec_touch_phase(finger, [j[@"x"] doubleValue], [j[@"y"] doubleValue], 1);
+                sendJSON(cfd, 200, @{@"success": @YES});
+            } else if ([opLow isEqualToString:@"touchup"] || [opLow isEqualToString:@"up"]) {
+                uint32_t finger = j[@"finger"] ? (uint32_t)[j[@"finger"] intValue] : 1;
+                tapcore_exec_touch_phase(finger, [j[@"x"] doubleValue], [j[@"y"] doubleValue], 2);
+                sendJSON(cfd, 200, @{@"success": @YES});
+            } else if ([opLow isEqualToString:@"swipe"]) {
+                int steps = [j[@"steps"] intValue];
+                if (steps <= 0 && j[@"duration"]) {
+                    int dur = [j[@"duration"] intValue];
+                    steps = dur / 12;
+                    if (steps < 4) steps = 4;
+                    if (steps > 80) steps = 80;
+                }
+                if (steps < 2) steps = 16;
                 tapcore_exec_swipe([j[@"x1"] doubleValue], [j[@"y1"] doubleValue],
                                  [j[@"x2"] doubleValue], [j[@"y2"] doubleValue],
-                                 [j[@"steps"] intValue] ?: 16);
+                                 steps);
                 sendJSON(cfd, 200, @{@"success": @YES});
-            } else if ([op isEqualToString:@"home"]) {
+            } else if ([opLow isEqualToString:@"home"]) {
                 tapcore_exec_home();
                 sendJSON(cfd, 200, @{@"success": @YES});
             } else if ([op isEqualToString:@"text"] || [op isEqualToString:@"copy"] || [op isEqualToString:@"setdate"]) {
