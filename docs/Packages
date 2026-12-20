@@ -62,7 +62,7 @@ SHA256: 8c6728293f2147e7badffd427c272b508a75ad9820a8cd23ccbf030fec310743
 
 Package: com.tapcore
 Name: TapCore
-Version: 1.2.15
+Version: 1.2.16
 Architecture: iphoneos-arm64
 Description: Lightweight Lua automation runtime for rootless iOS 15-16: HID touch/keys, screen color, fast Vision OCR, findImage, touch recorder, web studio and app.
 Maintainer: langtoi
@@ -72,10 +72,10 @@ Depends: firmware (>= 15.0)
 Homepage: https://github.com/langtoi/tapcore
 Icon: https://langtoi.github.io/tapcore/icon-512.png
 Depiction: https://langtoi.github.io/tapcore/
-Installed-Size: 872
-Filename: debs/com.tapcore_1.2.15_iphoneos-arm64.deb
-Size: 289954
-MD5sum: 8f77f325800523323b38b80252642b5b
-SHA1: dc119c3842aeee305b8c7613dadd2dd607b59ed5
-SHA256: a0de65825716332548be96bd6bcbbeecda0c10baa5d2d10a61a114bfda680acc
+Installed-Size: 892
+Filename: debs/com.tapcore_1.2.16_iphoneos-arm64.deb
+Size: 294330
+MD5sum: ec0c02e63e85a0f47b8d2f4914950f19
+SHA1: 7628295a0e9eccaecb6bffcfd38d6c3f498151fb
+SHA256: fb3b97a7c46267c0592129bdf0482f04d441b3d53fc580f6d6be9d21bcb95f62
 
